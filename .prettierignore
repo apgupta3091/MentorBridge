@@ -1,0 +1,10 @@
+# See https://prettier.io/docs/en/ignore.html
+node_modules
+.next
+.vercel
+dist
+build
+coverage
+*.log
+.env*
+.DS_Store

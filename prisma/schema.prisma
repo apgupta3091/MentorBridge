@@ -1,0 +1,170 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  clerkId   String   @unique
+  email     String   @unique
+  firstName String?
+  lastName  String?
+  imageUrl  String?
+  role      UserRole @default(MENTEE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  mentorProfile MentorProfile?
+  bookingsAsMentee Booking[] @relation("MenteeBookings")
+  threadsAsMentee Thread[] @relation("MenteeThreads")
+  messages Message[]
+  reviewsAsMentee Review[] @relation("MenteeReviews")
+  payoutAccount PayoutAccount?
+
+  @@map("users")
+}
+
+model MentorProfile {
+  id          String  @id @default(cuid())
+  userId      String  @unique
+  headline    String
+  about       String
+  priceCents  Int
+  skills      String[]
+  ratingAvg   Float   @default(0)
+  ratingCount Int     @default(0)
+  isActive    Boolean @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  availability AvailabilitySlot[]
+  bookings     Booking[]
+  threads      Thread[]
+  reviews      Review[]
+
+  @@map("mentor_profiles")
+}
+
+model AvailabilitySlot {
+  id       String   @id @default(cuid())
+  mentorId String
+  start    DateTime
+  end      DateTime
+  createdAt DateTime @default(now())
+
+  // Relations
+  mentor MentorProfile @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+
+  @@unique([mentorId, start, end])
+  @@map("availability_slots")
+}
+
+model Booking {
+  id                   String        @id @default(cuid())
+  mentorId             String
+  menteeId             String
+  start                DateTime
+  end                  DateTime
+  status               BookingStatus @default(PENDING)
+  videoRoomId          String?
+  stripePaymentIntentId String?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  // Relations
+  mentor MentorProfile @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  mentee User          @relation("MenteeBookings", fields: [menteeId], references: [id], onDelete: Cascade)
+  review Review?
+
+  @@map("bookings")
+}
+
+model Thread {
+  id            String   @id @default(cuid())
+  mentorId      String
+  menteeId      String
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  mentor  MentorProfile @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  mentee  User          @relation("MenteeThreads", fields: [menteeId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([mentorId, menteeId])
+  @@map("threads")
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  threadId  String
+  senderId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  // Relations
+  thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@map("messages")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  bookingId String   @unique
+  mentorId  String
+  menteeId  String
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  mentor  MentorProfile @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  mentee  User @relation("MenteeReviews", fields: [menteeId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+model PayoutAccount {
+  id                String           @id @default(cuid())
+  mentorId          String           @unique
+  stripeAccountId   String           @unique
+  onboardingStatus  OnboardingStatus @default(PENDING)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  // Relations
+  mentor User @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+
+  @@map("payout_accounts")
+}
+
+enum UserRole {
+  MENTEE
+  MENTOR
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum OnboardingStatus {
+  PENDING
+  INCOMPLETE
+  COMPLETE
+}
